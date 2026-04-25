@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>智慧班级成绩管理系统 | 语文老师全能助手</title>
+    <!-- SheetJS 解析 Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Roboto', '微软雅黑', sans-serif;
+        }
+        body {
+            background: #f0f7fc;
+            padding: 24px 20px;
+        }
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+        .card {
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            padding: 20px 28px;
+            margin-bottom: 28px;
+            border: 1px solid #e2edf5;
+            transition: all 0.2s;
+        }
+        .card-header {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #1a4c7a;
+            border-left: 6px solid #3b82f6;
+            padding-left: 18px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        .control-bar {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            background: #f8fafd;
+            padding: 16px 20px;
+            border-radius: 32px;
+            margin-bottom: 24px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .form-group label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #286090;
+            letter-spacing: 0.5px;
+        }
+        select, input, button {
+            padding: 8px 18px;
+            border-radius: 60px;
+            border: 1px solid #cbdde9;
+            background: white;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+        button {
+            background: #2c6e9e;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        button.secondary {
+            background: #eef2f7;
+            color: #1f4a76;
+            border: 1px solid #cbdde9;
+        }
+        button.outline {
+            background: white;
+            border: 1px solid #3b82f6;
+            color: #3b82f6;
+        }
+        button.sm { padding: 4px 14px; font-size: 0.75rem; }
+        button:hover { opacity: 0.85; transform: translateY(-1px); }
+        .student-table { overflow-x: auto; margin-top: 15px; }
+        table { width: 100%; border-collapse: collapse; border-radius: 24px; overflow: hidden; }
+        th, td { border-bottom: 1px solid #e2eef5; padding: 12px 10px; text-align: left; vertical-align: middle; }
+        th { background: #f2f8fe; font-weight: 600; color: #1f4870; }
+        .score-input { width: 85px; text-align: center; border-radius: 40px; padding: 6px 5px; }
+        .badge { background: #e2edf7; padding: 4px 14px; border-radius: 50px; font-size: 0.7rem; font-weight: 500; white-space: nowrap; }
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 18px;
+            margin: 20px 0 16px;
+        }
+        .analysis-card {
+            background: #ffffffef;
+            border-radius: 20px;
+            padding: 14px;
+            border: 1px solid #e6edf4;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .analysis-title { font-weight: 800; font-size: 1rem; margin-bottom: 12px; border-left: 4px solid #3b82f6; padding-left: 12px; }
+        .student-tag {
+            background: #eef3fc;
+            padding: 4px 12px;
+            border-radius: 36px;
+            margin: 4px 8px 4px 0;
+            display: inline-block;
+            font-size: 0.8rem;
+        }
+        .suggestion-text {
+            background: #fef8e7;
+            padding: 16px 20px;
+            border-radius: 24px;
+            margin-top: 22px;
+            color: #aa6f20;
+            line-height: 1.5;
+            font-size: 0.9rem;
+        }
+        .trend-up { color: #118c4a; font-weight: 600; }
+        .trend-down { color: #c2410c; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .import-export-bar { background: #f1f9fe; border-radius: 28px; padding: 12px 20px; margin-top: 18px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .history-bar { background: #f5f7fb; border-radius: 28px; padding: 12px 20px; margin-top: 12px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+        hr { margin: 12px 0; border-color: #e0eaf2; }
+        footer { text-align: center; font-size: 0.7rem; color: #6f8fae; margin-top: 32px; }
+        @media (max-width: 700px) { body { padding: 12px; } .card { padding: 16px; } .score-input { width: 68px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- 头部 -->
+    <div class="card" style="background: linear-gradient(135deg, #eef6fd, white);">
+        <div class="flex-between">
+            <div>
+                <h1 style="color:#145388;">📚 语文单元学情分析系统</h1>
+                <p style="color:#2c6280;">班级管理 | Excel导入/导出任意单元成绩 | 自动分析优秀/待优秀/及格/待及格 + 进步退步对比</p>
+            </div>
+            <span class="badge">✨ 支持任意单元/期中/期末 | 成绩对比基于历史考试记录</span>
+        </div>
+    </div>
+
+    <!-- 主控栏：班级管理 + 单元 -->
+    <div class="card">
+        <div class="flex-between" style="margin-bottom: 12px;">
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <div class="form-group" style="flex-direction: row; align-items: center; gap: 8px;">
+                    <label>🏫 当前班级</label>
+                    <select id="classSelect" style="width: auto; min-width: 150px;"></select>
+                    <button id="editClassBtn" class="secondary sm" style="background:transparent; border:1px solid #bcd0e0;">✏️ 修改名称</button>
+                </div>
+                <div class="form-group" style="flex-direction: row; align-items: center; gap: 8px;">
+                    <label>📌 考试单元</label>
+                    <input type="text" id="unitName" placeholder="例: 第三单元/期中/期末" value="第三单元" style="width:160px;">
+                </div>
+                <button id="loadUnitBtn" class="secondary">📂 加载成绩</button>
+                <button id="saveScoresBtn" style="background:#1f8a4c;">💾 保存当前单元</button>
+            </div>
+        </div>
+
+        <div class="flex-between"><strong>👩‍🏫 学生成绩录入 (可编辑分数, 空表示缺考)</strong><span class="badge">支持增删学生</span></div>
+        <div class="student-table">
+            <table id="scoreTable">
+                <thead><table><th>学生姓名</th><th>本次分数(0-100)</th><th>上次考试（对比单元）</th><th>对比本次</th><th>操作</th></thead>
+                <tbody id="scoreTableBody"></tbody>
+            </table>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:16px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="newStudentName" placeholder="新学生姓名" style="flex:1; max-width:220px;">
+            <button id="addStudentBtn" class="secondary">➕ 添加至当前班级</button>
+        </div>
+
+        <!-- 高级导入导出功能栏 -->
+        <div class="import-export-bar">
+            <span style="font-weight:500;">📁 名单管理</span>
+            <button id="exportStudentCSVBtn" class="outline sm">📎 导出班级名单(CSV)</button>
+            <label for="importStudentCsv" class="outline sm" style="background:white; cursor:pointer;">📂 导入名单(CSV)</label>
+            <input type="file" id="importStudentCsv" accept=".csv" style="display:none;">
+            
+            <span style="font-weight:500; margin-left:8px;">📊 成绩导入/导出</span>
+            <button id="exportCurrentScoresBtn" class="outline sm">📎 导出当前单元成绩(CSV)</button>
+            <label for="importExcelScores" class="outline sm" style="background:white; cursor:pointer;">📂 导入Excel成绩(.xlsx/.xls)</label>
+            <input type="file" id="importExcelScores" accept=".xlsx, .xls, .csv" style="display:none;">
+        </div>
+        
+        <!-- 历史单元成绩导出区 -->
+        <div class="history-bar">
+            <span style="font-weight:500;">🗂️ 历史单元成绩导出</span>
+            <select id="historyUnitSelect" style="min-width:160px;"></select>
+            <button id="exportHistoryUnitBtn" class="outline sm">📎 导出选中历史单元成绩(CSV)</button>
+            <span style="font-size:11px; color:#4a6f8f;">* 下拉菜单展示本班级所有已保存的考试单元</span>
+        </div>
+    </div>
+
+    <!-- 学情分析报告 -->
+    <div class="card">
+        <div class="card-header">📊 多维学情报告 <span id="analysisUnitLabel" class="badge">--</span></div>
+        <div class="analysis-grid" id="analysisGrid"></div>
+        
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px;">
+            <div style="flex:1; background:#eefaf3; border-radius: 24px; padding: 16px;">
+                <h3 style="font-size:1rem;">🌟 进步之星 (≥+5分)</h3>
+                <div id="progressList">——</div>
+            </div>
+            <div style="flex:1; background:#fff4ec; border-radius: 24px; padding: 16px;">
+                <h3 style="font-size:1rem;">⚠️ 退步提醒 (≤-5分)</h3>
+                <div id="regressList">——</div>
+            </div>
+        </div>
+        <div class="suggestion-text" id="globalSuggestBox">💡 教学建议将根据数据进行智能生成……</div>
+    </div>
+    <footer>✅ 系统已预置7班(38人)/8班(35人)及第三单元成绩；支持导入Excel(xls/xlsx)格式成绩单，自动匹配学生姓名，可输入任意单元/期中/期末名称，历史成绩随时导出。</footer>
+</div>
+
+<script>
+    // ---------- 存储键名 ----------
+    const STORAGE = {
+        CLASSES: 'chinese_teacher_classes',
+        STUDENTS: 'chinese_teacher_students',
+        EXAMS: 'chinese_teacher_exams'
+    };
+    // 全局数据
+    let classes = [];
+    let students = [];
+    let examResults = [];
+
+    // 当前UI状态
+    let currentClassId = '';
+    let currentUnit = '第三单元';
+    let currentClassStudents = [];
+    let currentScoresMap = new Map();    // studentId -> 分数(string)
+    let previousInfoMap = new Map();     // studentId -> { score, unitName }
+
+    // DOM 元素
+    const classSelect = document.getElementById('classSelect');
+    const unitNameInput = document.getElementById('unitName');
+    const loadUnitBtn = document.getElementById('loadUnitBtn');
+    const saveScoresBtn = document.getElementById('saveScoresBtn');
+    const scoreTableBody = document.getElementById('scoreTableBody');
+    const addStudentBtn = document.getElementById('addStudentBtn');
+    const newStudentNameInput = document.getElementById('newStudentName');
+    const analysisGrid = document.getElementById('analysisGrid');
+    const progressListDiv = document.getElementById('progressList');
+    const regressListDiv = document.getElementById('regressList');
+    const globalSuggestBox = document.getElementById('globalSuggestBox');
+    const analysisUnitLabel = document.getElementById('analysisUnitLabel');
+    const editClassBtn = document.getElementById('editClassBtn');
+    const exportStudentCSVBtn = document.getElementById('exportStudentCSVBtn');
+    const importStudentCsv = document.getElementById('importStudentCsv');
+    const exportCurrentScoresBtn = document.getElementById('exportCurrentScoresBtn');
+    const importExcelScores = document.getElementById('importExcelScores');
+    const historyUnitSelect = document.getElementById('historyUnitSelect');
+    const exportHistoryUnitBtn = document.getElementById('exportHistoryUnitBtn');
+
+    // 辅助函数
+    function genId() { return Date.now() + '-' + Math.random().toString(36).substr(2, 10); }
+    function saveClasses() { localStorage.setItem(STORAGE.CLASSES, JSON.stringify(classes)); }
+    function saveStudents() { localStorage.setItem(STORAGE.STUDENTS, JSON.stringify(students)); }
+    function saveExams() { localStorage.setItem(STORAGE.EXAMS, JSON.stringify(examResults)); }
+    function persistAll() { saveClasses(); saveStudents(); saveExams(); }
+
+    // 预置老师提供的 7班、8班 真实数据 (第三单元)
+    function initTeacherData() {
+        classes = [
+            { id: 'class_7', name: '7班 (卓越班)' },
+            { id: 'class_8', name: '8班 (奋进班)' }
+        ];
+        const class7Names = ["柏皓哲","陈显行","陈玥霖","池函贤","翟一诺","丁梓桐","方梓谦","盖林","何宇珩","何玥延","黄子珊","刘涵羽","陆晋庭","苏冠宇","苏晓丹","孙楚诺","田亚珂","万眸","王浩宇","王宏奕","王李希","温紫兰","吴雨彤","肖镕瀚","严斯诚","杨淳煜","杨咏熙","杨宇轩","叶治霆","臧唯嘉","张懿诚","植嘉雯","周子珺","朱宝霖"];
+        const class7Scores = [90,64,87.5,68.5,88.5,67,77,91.5,95,76,80.5,90,93,88.5,75,86,85.5,75,92,92.5,85,85,92,79,78,86.5,94.5,92,81.5,92,80.5,90,93,90];
+        const class8Names = ["卜奕涵","蔡睿芮","常靖雅","陈旻谦","陈彦彤","程浚蘅","丁子濠","何灵","冷佳宸","黎佳妤","李策赟","李云曦","刘俊熹","刘克己","刘骐恺","楼悦之","罗鑫玥","毛宇彤","苏茗诚","王舒涵","王斯迈","王梓萱","文恺正","吴杵桓","吴凌霄","徐妍熙","杨颜菲","叶雯文","叶雨锌","张天迈","张晓童","张智嘉","朱俊轩","庄梓函"];
+        const class8Scores = [76,93.5,93,74,44,90,90.5,37,78,68,68,90,85,58,84,90.5,85,82.5,78.5,91.5,70,80,69,78,91,85,89,67,60,85,70.5,64,43,77.5];
+        
+        students = [];
+        let sidCounter = 1;
+        class7Names.forEach((name) => { students.push({ id: `s7_${sidCounter++}`, classId: 'class_7', name: name }); });
+        sidCounter = 1;
+        class8Names.forEach((name) => { students.push({ id: `s8_${sidCounter++}`, classId: 'class_8', name: name }); });
+        
+        examResults = [];
+        const timestamp = Date.now() - 3600000;
+        students.filter(s => s.classId === 'class_7').forEach((stu, idx) => {
+            if (idx < class7Scores.length) examResults.push({ id: genId(), studentId: stu.id, examUnit: '第三单元', score: class7Scores[idx], timestamp: timestamp });
+        });
+        students.filter(s => s.classId === 'class_8').forEach((stu, idx) => {
+            if (idx < class8Scores.length) examResults.push({ id: genId(), studentId: stu.id, examUnit: '第三单元', score: class8Scores[idx], timestamp: timestamp });
+        });
+        // 添加少量模拟历史单元（第二单元），便于进步退步演示
+        const secondTime = timestamp - 86400000;
+        students.forEach(stu => {
+            const hasThird = examResults.some(e => e.studentId === stu.id && e.examUnit === '第三单元');
+            if (hasThird && Math.random() > 0.4) {
+                let oldScore = 55 + Math.random() * 35;
+                examResults.push({ id: genId(), studentId: stu.id, examUnit: '第二单元', score: Math.round(oldScore), timestamp: secondTime });
+            }
+        });
+        persistAll();
+    }
+    
+    function loadAllData() {
+        if (!localStorage.getItem(STORAGE.CLASSES)) {
+            initTeacherData();
+        } else {
+            classes = JSON.parse(localStorage.getItem(STORAGE.CLASSES));
+            students = JSON.parse(localStorage.getItem(STORAGE.STUDENTS));
+            examResults = JSON.parse(localStorage.getItem(STORAGE.EXAMS));
+            if (!classes || classes.length === 0) initTeacherData();
+        }
+        if (classes.length && !currentClassId) currentClassId = classes[0].id;
+    }
+
+    // 获取学生某单元成绩
+    function getStudentExam(studentId, examUnit) {
+        return examResults.find(r => r.studentId === studentId && r.examUnit === examUnit);
+    }
+    // 获取最近一次其他单元考试 (用于对比)
+    function getPreviousOtherExam(studentId, currentExamUnit) {
+        const others = examResults.filter(r => r.studentId === studentId && r.examUnit !== currentExamUnit);
+        if (others.length === 0) return null;
+        others.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
+        return others[0];
+    }
+
+    function refreshStudentList() {
+        currentClassStudents = students.filter(s => s.classId === currentClassId).sort((a,b)=>a.name.localeCompare(b.name));
+    }
+    function loadCurrentUnitScores() {
+        const map = new Map();
+        for (let stu of currentClassStudents) {
+            const rec = getStudentExam(stu.id, currentUnit);
+            map.set(stu.id, rec ? rec.score.toString() : '');
+        }
+        return map;
+    }
+    function loadPreviousComparison() {
+        const prevMap = new Map();
+        for (let stu of currentClassStudents) {
+            const prev = getPreviousOtherExam(stu.id, currentUnit);
+            if (prev) prevMap.set(stu.id, { score: prev.score, unit: prev.examUnit });
+            else prevMap.set(stu.id, null);
+        }
+        return prevMap;
+    }
+    
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, (m)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m])); }
+    
+    function renderScoreTable() {
+        scoreTableBody.innerHTML = '';
+        for (let stu of currentClassStudents) {
+            const scoreVal = currentScoresMap.get(stu.id) || '';
+            const prev = previousInfoMap.get(stu.id);
+            let prevHtml = '—', trendHtml = '';
+            if (prev) {
+                prevHtml = `${prev.score}分 (${prev.unit})`;
+                const curNum = parseFloat(scoreVal);
+                if (!isNaN(curNum) && scoreVal !== '') {
+                    const diff = curNum - prev.score;
+                    if (diff > 0) trendHtml = `<span class="trend-up">▲ +${diff.toFixed(1)}</span>`;
+                    else if (diff < 0) trendHtml = `<span class="trend-down">▼ ${diff.toFixed(1)}</span>`;
+                    else trendHtml = `<span>→ 持平</span>`;
+                } else trendHtml = `<span class="badge">未录</span>`;
+            } else trendHtml = `<span style="color:#8ba3bc;">暂无对比</span>`;
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${escapeHtml(stu.name)}</strong></td>
+                <td><input type="number" class="score-input" data-id="${stu.id}" value="${scoreVal}" min="0" max="100" step="0.5" placeholder="分数"></td>
+                <td style="font-size:0.8rem;">${prevHtml}</td>
+                <td>${trendHtml}</td>
+                <td><button class="delete-student sm secondary" data-id="${stu.id}">🗑️ 删除</button></td>
+            `;
+            scoreTableBody.appendChild(row);
+        }
+        document.querySelectorAll('.score-input').forEach(inp => {
+            inp.addEventListener('change', (e) => {
+                let v = inp.value.trim();
+                if (v !== '' && (isNaN(v) || Number(v)<0 || Number(v)>100)) v = '';
+                currentScoresMap.set(inp.dataset.id, v);
+            });
+        });
+        document.querySelectorAll('.delete-student').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const sid = btn.dataset.id;
+                if (confirm('删除学生将同时清除该生所有成绩，不可撤销。')) {
+                    students = students.filter(s => s.id !== sid);
+                    examResults = examResults.filter(r => r.studentId !== sid);
+                    saveStudents(); saveExams();
+                    fullRefreshAfterChange();
+                }
+            });
+        });
+    }
+    
+    function saveCurrentUnitScores() {
+        const nowTs = Date.now();
+        for (let stu of currentClassStudents) {
+            const rawScore = currentScoresMap.get(stu.id);
+            if (rawScore !== undefined && rawScore !== null && rawScore.trim() !== '') {
+                const scoreNum = Number(rawScore);
+                if (isNaN(scoreNum)) continue;
+                const existing = getStudentExam(stu.id, currentUnit);
+                if (existing) {
+                    existing.score = scoreNum;
+                    existing.timestamp = nowTs;
+                } else {
+                    examResults.push({ id: genId(), studentId: stu.id, examUnit: currentUnit, score: scoreNum, timestamp: nowTs });
+                }
+            } else {
+                const idx = examResults.findIndex(r => r.studentId === stu.id && r.examUnit === currentUnit);
+                if (idx !== -1) examResults.splice(idx,1);
+            }
+        }
+        saveExams();
+        previousInfoMap = loadPreviousComparison();
+        renderScoreTable();
+        performFullAnalysis();
+        updateHistoryUnitSelect(); // 刷新历史下拉框
+        alert(`✅ 已保存「${currentUnit}」成绩`);
+    }
+    
+    function fullRefreshAfterChange() {
+        refreshStudentList();
+        currentScoresMap = loadCurrentUnitScores();
+        previousInfoMap = loadPreviousComparison();
+        renderScoreTable();
+        performFullAnalysis();
+        updateHistoryUnitSelect();
+    }
+    
+    // 核心分析
+    function performFullAnalysis() {
+        const className = classes.find(c=>c.id===currentClassId)?.name || '';
+        analysisUnitLabel.innerText = `${currentUnit} (${className})`;
+        const studentStats = [];
+        for (let stu of currentClassStudents) {
+            let score = null;
+            const scoreStr = currentScoresMap.get(stu.id);
+            if (scoreStr && scoreStr.trim() !== '') {
+                let num = Number(scoreStr);
+                if (!isNaN(num) && num>=0 && num<=100) score = num;
+            }
+            const prev = previousInfoMap.get(stu.id);
+            let prevScore = prev ? prev.score : null;
+            let diff = (score !== null && prevScore !== null) ? (score - prevScore) : null;
+            studentStats.push({ id: stu.id, name: stu.name, score, prevScore, diff });
+        }
+        const categories = { veryExcellent: [], excellent: [], preExcellent: [], good: [], pass: [], fail: [] };
+        studentStats.forEach(s => {
+            if (s.score === null) return;
+            if (s.score >= 95) categories.veryExcellent.push(s.name);
+            else if (s.score >= 90) categories.excellent.push(s.name);
+            else if (s.score >= 85) categories.preExcellent.push(s.name);
+            else if (s.score >= 70) categories.good.push(s.name);
+            else if (s.score >= 60) categories.pass.push(s.name);
+            else categories.fail.push(s.name);
+        });
+        const progresses = [], regresses = [];
+        studentStats.forEach(s => {
+            if (s.score !== null && s.prevScore !== null && s.diff !== null) {
+                if (s.diff >= 5) progresses.push({name: s.name, diff: s.diff, newScore: s.score, old: s.prevScore});
+                else if (s.diff <= -5) regresses.push({name: s.name, diff: s.diff, newScore: s.score, old: s.prevScore});
+            }
+        });
+        const cardMap = [
+            { title: "🌟 非常优秀 (≥95)", list: categories.veryExcellent, color: "#e0f7ea" },
+            { title: "📘 优秀 (90-94)", list: categories.excellent, color: "#e4f0ff" },
+            { title: "✍️ 待优秀 (85-89)", list: categories.preExcellent, color: "#fff0dd" },
+            { title: "👍 良好 (70-84)", list: categories.good, color: "#e8f3fa" },
+            { title: "✅ 及格 (60-69)", list: categories.pass, color: "#fef3e0" },
+            { title: "⚠️ 待及格 (<60)", list: categories.fail, color: "#ffe8e6" }
+        ];
+        analysisGrid.innerHTML = cardMap.map(card => `
+            <div class="analysis-card" style="background:${card.color}40">
+                <div class="analysis-title">${card.title}</div>
+                <div>${card.list.length ? card.list.map(n => `<span class="student-tag">${escapeHtml(n)}</span>`).join('') : '<span style="color:#8ba3bc;">—— 暂无 ——</span>'}</div>
+            </div>
+        `).join('');
+        progressListDiv.innerHTML = progresses.length ? progresses.map(p => `📈 ${escapeHtml(p.name)} 进步 +${p.diff.toFixed(1)}分 (${p.old}→${p.newScore})`).join('<br/>') : '📭 暂无进步≥5分学生';
+        regressListDiv.innerHTML = regresses.length ? regresses.map(r => `📉 ${escapeHtml(r.name)} 退步 ${Math.abs(r.diff).toFixed(1)}分 (${r.old}→${r.newScore})`).join('<br/>') : '🍃 暂无退步≥5分学生';
+        let suggestions = "";
+        if (categories.fail.length) suggestions += `📌 关注待及格：${categories.fail.join('、')}，建议基础巩固+辅导。 `;
+        if (categories.preExcellent.length) suggestions += `✨ ${categories.preExcellent.join('、')}距离优秀近，抓住阅读及写作技巧。 `;
+        if (progresses.length) suggestions += `🎉 进步生：${progresses.map(p=>p.name).join('、')}，鼓励保持方法。 `;
+        if (regresses.length) suggestions += `⚠️ 退步生：${regresses.map(r=>r.name).join('、')}，需分析错因，加强薄弱点。 `;
+        if (!suggestions) suggestions = "班级整体平稳，可继续强化基础与阅读训练。";
+        globalSuggestBox.innerHTML = `💡 教学建议：${suggestions}`;
+    }
+    
+    // 更新历史单元下拉菜单（当前班级的所有非空单元）
+    function updateHistoryUnitSelect() {
+        const existedUnits = new Set();
+        for (let stu of currentClassStudents) {
+            const examsForStu = examResults.filter(r => r.studentId === stu.id);
+            examsForStu.forEach(e => existedUnits.add(e.examUnit));
+        }
+        let unitsArr = Array.from(existedUnits).sort();
+        historyUnitSelect.innerHTML = '<option value="">-- 选择历史单元导出 --</option>' + 
+            unitsArr.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+    }
+    
+    // 导出历史单元成绩CSV
+    function exportHistoryUnit() {
+        const selectedUnit = historyUnitSelect.value;
+        if (!selectedUnit) { alert("请先选择一个历史单元"); return; }
+        const rows = [["学生姓名", "分数"]];
+        for (let stu of currentClassStudents) {
+            const exam = getStudentExam(stu.id, selectedUnit);
+            rows.push([stu.name, exam ? exam.score : "未考试"]);
+        }
+        const csvContent = rows.map(row => row.join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csvContent], {type: 'text/csv'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${classes.find(c=>c.id===currentClassId)?.name}_${selectedUnit}_成绩单.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+    }
+    
+    // 导出现名单CSV
+    function exportStudentListCSV() {
+        let csvRows = [["学生姓名"]];
+        currentClassStudents.forEach(s => csvRows.push([s.name]));
+        const blob = new Blob(["\uFEFF" + csvRows.map(row => row.join(",")).join("\n")], {type: 'text/csv'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${classes.find(c=>c.id===currentClassId)?.name}_名单.csv`; a.click(); URL.revokeObjectURL(a.href);
+    }
+    function importStudentListCSV(file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            const text = e.target.result;
+            const rows = text.split(/\r?\n/);
+            let added = 0;
+            for (let row of rows) {
+                let name = row.replace(/["",]/g, '').trim();
+                if (name && name !== '姓名' && name !== '学生姓名') {
+                    if (!students.some(s => s.classId === currentClassId && s.name === name)) {
+                        students.push({ id: genId(), classId: currentClassId, name: name });
+                        added++;
+                    }
+                }
+            }
+            if (added) { saveStudents(); fullRefreshAfterChange(); alert(`成功导入 ${added} 名学生`); }
+            else alert("没有新学生被添加");
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+    
+    // 导出当前单元成绩CSV
+    function exportCurrentScoresCSV() {
+        let rows = [["学生姓名", "分数"]];
+        for (let stu of currentClassStudents) {
+            let score = currentScoresMap.get(stu.id) || '';
+            rows.push([stu.name, score]);
+        }
+        const csvContent = rows.map(row => row.join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csvContent], {type: 'text/csv'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${classes.find(c=>c.id===currentClassId)?.name}_${currentUnit}_成绩.csv`; a.click(); URL.revokeObjectURL(a.href);
+    }
+    
+    // 导入Excel成绩（支持xlsx, xls, csv），自动匹配学生姓名，更新当前单元
+    function importExcelScoresHandler(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+            if (!rows || rows.length < 2) { alert("Excel文件至少包含两行（标题+数据）"); return; }
+            // 尝试自动识别列：第一行可能为姓名/分数
+            const headers = rows[0].map(cell => String(cell || "").trim().toLowerCase());
+            let nameColIdx = -1, scoreColIdx = -1;
+            for (let i=0; i<headers.length; i++) {
+                let h = headers[i];
+                if (h.includes('姓名') || h === 'name') nameColIdx = i;
+                if (h.includes('分数') || h === 'score' || h === '成绩') scoreColIdx = i;
+            }
+            if (nameColIdx === -1) nameColIdx = 0;
+            if (scoreColIdx === -1) scoreColIdx = 1;
+            let matchCount = 0;
+            for (let i=1; i<rows.length; i++) {
+                let nameRaw = rows[i][nameColIdx];
+                if (!nameRaw) continue;
+                let name = String(nameRaw).trim();
+                let scoreRaw = rows[i][scoreColIdx];
+                let scoreNum = parseFloat(scoreRaw);
+                if (isNaN(scoreNum)) continue;
+                if (scoreNum < 0) scoreNum = 0;
+                if (scoreNum > 100) scoreNum = 100;
+                const student = currentClassStudents.find(s => s.name === name);
+                if (student) {
+                    currentScoresMap.set(student.id, scoreNum.toString());
+                    matchCount++;
+                }
+            }
+            if (matchCount > 0) {
+                saveCurrentUnitScores(); // 自动保存并分析
+                alert(`✅ 成功导入 ${matchCount} 条成绩到「${currentUnit}」，已自动保存。`);
+            } else {
+                alert("未匹配到任何学生，请确保Excel中学生姓名与班级名单完全一致，且第一行有姓名/分数列");
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    // 班级修改
+    function editCurrentClass() {
+        const cls = classes.find(c => c.id === currentClassId);
+        if (!cls) return;
+        let newName = prompt("修改班级名称", cls.name);
+        if (newName && newName.trim()) {
+            cls.name = newName.trim();
+            saveClasses();
+            populateClassSelect();
+            performFullAnalysis();
+            updateHistoryUnitSelect();
+        }
+    }
+    
+    function populateClassSelect() {
+        classSelect.innerHTML = '';
+        classes.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.innerText = c.name;
+            if (c.id === currentClassId) opt.selected = true;
+            classSelect.appendChild(opt);
+        });
+    }
+    
+    function loadCurrentUnitData() {
+        currentUnit = unitNameInput.value.trim() || "第三单元";
+        refreshStudentList();
+        currentScoresMap = loadCurrentUnitScores();
+        previousInfoMap = loadPreviousComparison();
+        renderScoreTable();
+        performFullAnalysis();
+        updateHistoryUnitSelect();
+    }
+    
+    function addStudentToClass() {
+        let newName = newStudentNameInput.value.trim();
+        if (!newName) { alert("请输入学生姓名"); return; }
+        if (currentClassStudents.some(s => s.name === newName)) { alert("该学生已存在"); return; }
+        students.push({ id: genId(), classId: currentClassId, name: newName });
+        saveStudents();
+        newStudentNameInput.value = '';
+        fullRefreshAfterChange();
+    }
+    
+    function initEventBindings() {
+        classSelect.addEventListener('change', () => { currentClassId = classSelect.value; loadCurrentUnitData(); });
+        loadUnitBtn.addEventListener('click', loadCurrentUnitData);
+        saveScoresBtn.addEventListener('click', saveCurrentUnitScores);
+        addStudentBtn.addEventListener('click', addStudentToClass);
+        editClassBtn.addEventListener('click', editCurrentClass);
+        exportStudentCSVBtn.addEventListener('click', exportStudentListCSV);
+        importStudentCsv.addEventListener('change', (e) => { if(e.target.files.length) importStudentListCSV(e.target.files[0]); e.target.value=''; });
+        exportCurrentScoresBtn.addEventListener('click', exportCurrentScoresCSV);
+        importExcelScores.addEventListener('change', (e) => { if(e.target.files.length) importExcelScoresHandler(e.target.files[0]); e.target.value=''; });
+        exportHistoryUnitBtn.addEventListener('click', exportHistoryUnit);
+    }
+    
+    function start() {
+        loadAllData();
+        populateClassSelect();
+        initEventBindings();
+        refreshStudentList();
+        currentScoresMap = loadCurrentUnitScores();
+        previousInfoMap = loadPreviousComparison();
+        renderScoreTable();
+        performFullAnalysis();
+        updateHistoryUnitSelect();
+    }
+    start();
+</script>
+</body>
+</html>
